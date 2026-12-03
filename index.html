@@ -153,7 +153,12 @@ let SET=Object.assign({tema:'biru',auto:true,last:0},ls.g('ck_set',{}));
 const simpanSet=()=>ls.s('ck_set',SET);
 function terapkanTema(){if(!TC[SET.tema])SET.tema='biru';document.documentElement.dataset.tema=SET.tema;$('#tc').content=TC[SET.tema]}
 let KEY=null,NOTES=[],LIC={status:'demo'},ADMINKEY=null,TERAKHIR=null,PULIH=null,cur='',filter={q:'',kat:''},EN=null,EAWAL='',SKIP=false;
-const normalisasi=n=>({id:String(n.id||uid()),judul:String(n.judul||''),isi:String(n.isi||''),kat:KAT.some(k=>k.id===n.kat)?n.kat:'umum',pin:!!n.pin,cl:Array.isArray(n.cl)?n.cl.map(x=>({t:String(x.t||''),d:!!x.d})):[],dibuat:n.dibuat||iso(),diubah:n.diubah||iso()});
+function idKategori(nilai){
+  const v=String(nilai==null?'umum':nilai).trim();
+  const k=KAT.find(x=>String(x.id)===v||String(x.n).trim().toLowerCase()===v.toLowerCase());
+  return k?k.id:'umum';
+}
+const normalisasi=n=>({id:String(n.id||uid()),judul:String(n.judul||''),isi:String(n.isi||''),kat:idKategori(n.kat),pin:!!n.pin,cl:Array.isArray(n.cl)?n.cl.map(x=>({t:String(x.t||''),d:!!x.d})):[],dibuat:n.dibuat||iso(),diubah:n.diubah||iso()});
 
 /* ===== LISENSI ===== */
 const normNama=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -255,10 +260,17 @@ function rHome(){
   +'<div class="chips"><button class="chip'+(!filter.kat?' on':'')+'" data-a="filterKat" data-k="">Semua</button>'+KAT.map(k=>'<button class="chip'+(filter.kat===k.id?' on':'')+'" style="--c:'+k.c+';--ct:#fff" data-a="filterKat" data-k="'+k.id+'"><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</button>').join('')+'<button class="chip" data-a="kelolaKat">＋ Kategori</button></div><div id="daftar"></div></main><button class="fab" data-a="baru" aria-label="Catatan baru">＋</button>';
   isiDaftar()}
 function isiDaftar(){
-  const q=filter.q.toLowerCase();
-  const l=NOTES.filter(n=>(!filter.kat||n.kat===filter.kat)&&(!q||(n.judul+' '+n.isi+' '+n.cl.map(x=>x.t).join(' ')).toLowerCase().includes(q)));
-  l.sort((a,b)=>((b.pin?1:0)-(a.pin?1:0))||(b.diubah>a.diubah?1:-1));
-  $('#daftar').innerHTML=l.length?l.map(n=>{const k=katDari(n.kat),sel=n.cl.filter(x=>x.d).length;
+  const q=String(filter.q||'').toLowerCase();
+  const kategoriAktif=filter.kat?String(filter.kat):'';
+  // Cocokkan ID kategori yang sudah dinormalisasi agar semua catatan dalam kategori terpilih ikut tampil.
+  // Tidak ada pembatas jumlah catatan atau pemotongan daftar.
+  const l=NOTES.filter(n=>{
+    const cocokKategori=!kategoriAktif||idKategori(n.kat)===kategoriAktif;
+    const teks=(String(n.judul||'')+' '+String(n.isi||' ')+' '+(Array.isArray(n.cl)?n.cl.map(x=>x.t).join(' '):'')).toLowerCase();
+    return cocokKategori&&(!q||teks.includes(q));
+  });
+  l.sort((a,b)=>((b.pin?1:0)-(a.pin?1:0))||(String(b.diubah||'')>String(a.diubah||'')?1:-1));
+  $('#daftar').innerHTML=l.length?'<p class="meta">'+l.length+' catatan ditampilkan</p>'+l.map(n=>{const k=katDari(idKategori(n.kat)),sel=(Array.isArray(n.cl)?n.cl:[]).filter(x=>x.d).length;
     return'<article class="card note" style="--k:'+k.c+'" role="button" tabindex="0" data-a="bukaCatatan" data-id="'+esc(n.id)+'"><div class="nh"><b>'+esc(n.judul||'(tanpa judul)')+'</b><span class="row">'+(n.pin?'📌':'')+'<button class="ib" type="button" data-a="hapusDaftar" data-id="'+esc(n.id)+'" aria-label="Hapus catatan" title="Hapus catatan">🗑️</button></span></div>'+(n.isi?'<p>'+esc(n.isi.slice(0,120))+(n.isi.length>120?'…':'')+'</p>':'')
     +'<div class="nm"><span><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</span>'+(n.cl.length?'<span>☑ '+sel+'/'+n.cl.length+'</span>':'')+'<span>'+fmtTgl(n.diubah,{day:'numeric',month:'short',year:'numeric'})+'</span></div></article>'}).join(''):'<p class="kosong">'+(NOTES.length?'Tidak ada catatan yang cocok.':'Belum ada catatan. Ketuk ＋ untuk membuat catatan pertama.')+'</p>'}
 
