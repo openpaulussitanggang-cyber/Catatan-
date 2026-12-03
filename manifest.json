@@ -1,0 +1,26 @@
+{
+  "name": "Catatan UMKM",
+  "short_name": "Catatan",
+  "description": "Aplikasi catatan pribadi terenkripsi, bekerja offline.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eff6ff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232563eb'/%3E%3Crect x='136' y='88' width='240' height='336' rx='40' fill='white'/%3E%3Cpath d='M184 180h144M184 250h144M184 320h88' stroke='%232563eb' stroke-width='28' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232563eb'/%3E%3Crect x='136' y='88' width='240' height='336' rx='40' fill='white'/%3E%3Cpath d='M184 180h144M184 250h144M184 320h88' stroke='%232563eb' stroke-width='28' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
