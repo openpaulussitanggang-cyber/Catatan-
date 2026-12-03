@@ -142,7 +142,10 @@ async function enkripsi(key,obj){const iv=crypto.getRandomValues(new Uint8Array(
 async function dekripsi(key,w){return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(w.iv)},key,b64d(w.ct))))}
 
 /* ===== STATE ===== */
-const KAT=[{id:'umum',n:'Umum',c:'#64748b'},{id:'kerja',n:'Pekerjaan',c:'#2563eb'},{id:'pribadi',n:'Pribadi',c:'#16a34a'},{id:'penting',n:'Penting',c:'#dc2626'},{id:'ide',n:'Ide',c:'#d97706'},{id:'belajar',n:'Belajar',c:'#9333ea'}];
+const KAT_DASAR=[{id:'umum',n:'Umum',c:'#64748b'},{id:'pribadi',n:'Pribadi',c:'#16a34a'}];
+let KAT=KAT_DASAR.slice();
+const WARNA=['#0ea5e9','#14b8a6','#84cc16','#f59e0b','#f97316','#ec4899','#8b5cf6','#78716c'];
+function muatKat(l){const s=new Set(KAT_DASAR.map(k=>k.id));KAT=KAT_DASAR.slice();(Array.isArray(l)?l:[]).forEach(k=>{if(k&&k.id&&k.n&&/^#[0-9a-fA-F]{6}$/.test(k.c)&&!s.has(String(k.id))){s.add(String(k.id));KAT.push({id:String(k.id),n:String(k.n).slice(0,20),c:k.c,x:1})}})}
 const katDari=id=>KAT.find(k=>k.id===id)||KAT[0];
 const TEMA=[['biru','Biru','#2563eb'],['hijau','Hijau','#16a34a'],['lavender','Lavender','#8b5cf6'],['kuning','Kuning','#eab308'],['gelap','Gelap','#0f172a']];
 const TC={biru:'#2563eb',hijau:'#16a34a',lavender:'#7c3aed',kuning:'#eab308',gelap:'#0f172a'};
@@ -203,14 +206,14 @@ async function tampil(st){
   cur=s;window.scrollTo(0,0);tutup();
   ({setup:rSetup,lock:rLock,aktivasi:rAkt,home:rHome,editor:rEditor,setelan:rSetelan,admin:rAdmin}[s]||rHome)(st.p);
   document.title=judulApp()}
-window.addEventListener('popstate',e=>tampil(e.state||{s:'home'}));
+window.addEventListener('popstate',e=>{tampil(e.state||{s:'home'}).catch(x=>toast('Terjadi kesalahan: '+x.message))});
 function kembali(){if(history.state&&history.state.s!=='home'&&history.length>1)history.back();else if(KEY)go('home',null,{replace:true});else{try{window.close()}catch{}}}
 
 /* ===== PENYIMPANAN TERENKRIPSI ===== */
-async function tulis(){ls.s('ck_data',await enkripsi(KEY,{notes:NOTES}))}
+async function tulis(){ls.s('ck_data',await enkripsi(KEY,{notes:NOTES,kats:KAT.filter(k=>k.x)}))}
 async function simpan(){await tulis();if(SET.auto&&NOTES.length&&Date.now()-(SET.last||0)>864e5)buatCadangan().catch(()=>{})}
 async function buatCadangan(){
-  const w=await enkripsi(KEY,{notes:NOTES});
+  const w=await enkripsi(KEY,{notes:NOTES,kats:KAT.filter(k=>k.x)});
   const o={app:'catatan-umkm',v:1,pemilik:namaPemilik(),dibuat:iso(),jumlah:NOTES.length,kdf:ls.g('ck_kdf'),iv:w.iv,ct:w.ct};
   const d=new Date(),z=n=>String(n).padStart(2,'0');
   unduh('catatan-cadangan-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+'.json',JSON.stringify(o),'application/json');
@@ -249,15 +252,15 @@ function banner(){const s=LIC.status;
 function rHome(){
   app.innerHTML='<header class="bar">'+LOGO+'<div class="jdl"><b>'+esc(judulApp())+'</b><small>'+NOTES.length+' catatan</small></div><button class="ib" data-a="tema" aria-label="Warna tampilan">🎨</button><button class="ib" data-a="setelan" aria-label="Pengaturan">⚙️</button></header><main class="wrap">'+banner()
   +'<input id="cari" type="search" class="in" placeholder="Cari catatan…" value="'+esc(filter.q)+'" data-in="cari">'
-  +'<div class="chips"><button class="chip'+(!filter.kat?' on':'')+'" data-a="filterKat" data-k="">Semua</button>'+KAT.map(k=>'<button class="chip'+(filter.kat===k.id?' on':'')+'" style="--c:'+k.c+';--ct:#fff" data-a="filterKat" data-k="'+k.id+'"><i class="dot" style="background:'+k.c+'"></i>'+k.n+'</button>').join('')+'</div><div id="daftar"></div></main><button class="fab" data-a="baru" aria-label="Catatan baru">＋</button>';
+  +'<div class="chips"><button class="chip'+(!filter.kat?' on':'')+'" data-a="filterKat" data-k="">Semua</button>'+KAT.map(k=>'<button class="chip'+(filter.kat===k.id?' on':'')+'" style="--c:'+k.c+';--ct:#fff" data-a="filterKat" data-k="'+k.id+'"><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</button>').join('')+'<button class="chip" data-a="kelolaKat">＋ Kategori</button></div><div id="daftar"></div></main><button class="fab" data-a="baru" aria-label="Catatan baru">＋</button>';
   isiDaftar()}
 function isiDaftar(){
   const q=filter.q.toLowerCase();
   const l=NOTES.filter(n=>(!filter.kat||n.kat===filter.kat)&&(!q||(n.judul+' '+n.isi+' '+n.cl.map(x=>x.t).join(' ')).toLowerCase().includes(q)));
   l.sort((a,b)=>((b.pin?1:0)-(a.pin?1:0))||(b.diubah>a.diubah?1:-1));
   $('#daftar').innerHTML=l.length?l.map(n=>{const k=katDari(n.kat),sel=n.cl.filter(x=>x.d).length;
-    return'<article class="card note" style="--k:'+k.c+'" role="button" tabindex="0" data-a="buka" data-id="'+esc(n.id)+'"><div class="nh"><b>'+esc(n.judul||'(tanpa judul)')+'</b><span>'+(n.pin?'📌':'')+'</span></div>'+(n.isi?'<p>'+esc(n.isi.slice(0,120))+(n.isi.length>120?'…':'')+'</p>':'')
-    +'<div class="nm"><span><i class="dot" style="background:'+k.c+'"></i>'+k.n+'</span>'+(n.cl.length?'<span>☑ '+sel+'/'+n.cl.length+'</span>':'')+'<span>'+fmtTgl(n.diubah,{day:'numeric',month:'short',year:'numeric'})+'</span></div></article>'}).join(''):'<p class="kosong">'+(NOTES.length?'Tidak ada catatan yang cocok.':'Belum ada catatan. Ketuk ＋ untuk membuat catatan pertama.')+'</p>'}
+    return'<article class="card note" style="--k:'+k.c+'" role="button" tabindex="0" data-a="bukaCatatan" data-id="'+esc(n.id)+'"><div class="nh"><b>'+esc(n.judul||'(tanpa judul)')+'</b><span class="row">'+(n.pin?'📌':'')+'<button class="ib" type="button" data-a="hapusDaftar" data-id="'+esc(n.id)+'" aria-label="Hapus catatan" title="Hapus catatan">🗑️</button></span></div>'+(n.isi?'<p>'+esc(n.isi.slice(0,120))+(n.isi.length>120?'…':'')+'</p>':'')
+    +'<div class="nm"><span><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</span>'+(n.cl.length?'<span>☑ '+sel+'/'+n.cl.length+'</span>':'')+'<span>'+fmtTgl(n.diubah,{day:'numeric',month:'short',year:'numeric'})+'</span></div></article>'}).join(''):'<p class="kosong">'+(NOTES.length?'Tidak ada catatan yang cocok.':'Belum ada catatan. Ketuk ＋ untuk membuat catatan pertama.')+'</p>'}
 
 /* ===== LAYAR: EDITOR ===== */
 function rEditor(p){
@@ -269,10 +272,10 @@ function rEditor(p){
   app.innerHTML='<header class="bar"><button class="ib" data-a="kembali" aria-label="Kembali">←</button><div class="jdl"><b>'+(EN._baru?'Catatan baru':ro?'Baca catatan':'Ubah catatan')+'</b></div>'+(ro?'':'<button class="ib'+(EN.pin?' on':'')+'" id="bpin" data-a="pin" aria-label="Sematkan">📌</button>')+((!EN._baru&&!ro)?'<button class="ib" data-a="hapus" aria-label="Hapus">🗑️</button>':'')+'</header><main class="wrap">'
   +'<input id="ej" class="in big" placeholder="Judul" value="'+esc(EN.judul)+'"'+dis+'><div class="chips" id="ek"></div>'
   +'<textarea id="ei" rows="8" placeholder="Isi catatan…"'+dis+'>'+esc(EN.isi)+'</textarea>'
-  +'<h3>Checklist</h3><div id="cl"></div>'+(ro?'':'<div class="row"><input id="cn" class="in" placeholder="Tambah butir…" data-enter="tambahCl"><button class="btn" data-a="tambahCl" aria-label="Tambah butir">＋</button></div>')
-  +'<p class="meta">Dibuat: '+fmtTgl(EN.dibuat)+(EN._baru?'':' · Diubah: '+fmtTgl(EN.diubah))+'</p>'+(ro?'':'<button class="btn blok" data-a="kembali">Simpan</button>')+'</main>';
+  +'<h3>Daftar centang (opsional)</h3><p class="meta" style="margin-top:0">Untuk daftar yang dicentang satu per satu, misalnya belanjaan atau tugas.</p><div id="cl"></div>'+(ro?'':'<div class="row"><input id="cn" class="in" placeholder="Tulis item, lalu ketuk ＋" data-enter="tambahCl"><button class="btn" data-a="tambahCl" aria-label="Tambah butir">＋</button></div>')
+  +'<p class="meta">Dibuat: '+fmtTgl(EN.dibuat)+(EN._baru?'':' · Diubah: '+fmtTgl(EN.diubah))+'</p>'+(ro?'':'<button class="btn blok" data-a="kembali">Simpan</button>'+(EN._baru?'<button class="btn sec blok" data-a="buang">Batal, jangan simpan</button>':'<button class="btn bhy blok" data-a="hapus">Hapus catatan</button>'))+'</main>';
   isiKat(ro);isiCl()}
-function isiKat(ro){$('#ek').innerHTML=KAT.map(k=>'<button class="chip'+(EN.kat===k.id?' on':'')+'" style="--c:'+k.c+';--ct:#fff" data-a="setKat" data-k="'+k.id+'"'+((ro||LIC.status==='habis'&&!EN._baru)?' disabled':'')+'><i class="dot" style="background:'+k.c+'"></i>'+k.n+'</button>').join('')}
+function isiKat(ro){$('#ek').innerHTML=KAT.map(k=>'<button class="chip'+(EN.kat===k.id?' on':'')+'" style="--c:'+k.c+';--ct:#fff" data-a="setKat" data-k="'+k.id+'"'+((ro||LIC.status==='habis'&&!EN._baru)?' disabled':'')+'><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</button>').join('')+'<button class="chip" data-a="kelolaKat"'+((ro||LIC.status==='habis'&&!EN._baru)?' disabled':'')+'>＋ Kategori</button>'}
 function isiCl(){const ro=LIC.status==='habis'&&!EN._baru,dis=ro?' disabled':'';
   $('#cl').innerHTML=EN.cl.length?EN.cl.map((x,i)=>'<div class="cli"><input type="checkbox" data-ch="cekCl" data-i="'+i+'"'+(x.d?' checked':'')+dis+'><input class="in'+(x.d?' coret':'')+'" data-in="editCl" data-i="'+i+'" value="'+esc(x.t)+'"'+dis+'>'+(ro?'':'<button class="ib" data-a="hapusCl" data-i="'+i+'" aria-label="Hapus butir">✕</button>')+'</div>').join(''):'<p class="meta">Belum ada butir.</p>'}
 async function komitEditor(){
@@ -329,12 +332,44 @@ const aksi={
     if(LIC.status==='demo'&&NOTES.length>=10)return modal('<h3 style="margin-top:0">Batas mode demo</h3><p>Mode demo maksimal 10 catatan. Aktifkan lisensi untuk menambah catatan tanpa batas.</p><button class="btn blok" data-a="keAkt">Aktivasi</button><button class="btn sec blok" data-a="tutup">Tutup</button>');
     EN=null;go('editor',{id:null})},
   keAkt(){tutup();go('aktivasi')},
-  buka(t){EN=null;go('editor',{id:t.dataset.id})},
+  bukaCatatan(t){EN=null;go('editor',{id:t.dataset.id})},
+  async hapusDaftar(t,e){
+    if(e)e.stopPropagation();
+    const id=t.dataset.id,n=NOTES.find(x=>x.id===id);
+    if(!n)return;
+    if(!confirm('Hapus catatan "'+(n.judul||'tanpa judul')+'"? Catatan yang dihapus tidak bisa dikembalikan kecuali dari cadangan.'))return;
+    NOTES=NOTES.filter(x=>x.id!==id);
+    await simpan();
+    isiDaftar();
+    toast('Catatan dihapus');
+  },
   pin(){EN.pin=!EN.pin;$('#bpin').classList.toggle('on',EN.pin)},
   setKat(t){EN.kat=t.dataset.k;isiKat(false)},
-  tambahCl(){const i=$('#cn'),v=i.value.trim();if(!v)return;EN.cl.push({t:v,d:false});i.value='';isiCl();i.focus()},
+  tambahCl(){const i=$('#cn');if(!i||!EN)return;const v=i.value.trim();if(!v)return;EN.cl.push({t:v,d:false});i.value='';isiCl();i.focus()},
   hapusCl(t){EN.cl.splice(+t.dataset.i,1);isiCl()},
-  async hapus(){if(!confirm('Hapus catatan ini?'))return;NOTES=NOTES.filter(n=>n.id!==EN.id);SKIP=true;await simpan();toast('Catatan dihapus');history.back()},
+  async hapus(){if(!confirm('Hapus catatan ini?'))return;NOTES=NOTES.filter(n=>n.id!==EN.id);SKIP=true;await simpan();toast('Catatan dihapus');kembali()},
+  buang(){SKIP=true;kembali()},
+  kelolaKat(){
+    if(LIC.status==='habis')return toast('Lisensi habis: tidak bisa menambah kategori.');
+    const cus=KAT.filter(k=>k.x);
+    modal('<h3 style="margin-top:0">Tambah kategori</h3><input id="kn" class="in" maxlength="20" placeholder="Nama kategori" data-enter="simpanKat"><p class="meta">Pilih warna</p><div class="sw" id="kw">'+WARNA.map((c,i)=>'<button class="swb'+(i===0?' on':'')+'" data-a="pilihWarna" data-c="'+c+'" aria-label="Warna '+(i+1)+'"><i style="background:'+c+'"></i></button>').join('')+'</div><p id="kp" class="pesan"></p><button class="btn blok" data-a="simpanKat">Simpan kategori</button>'
+    +(cus.length?'<h3>Kategori buatan Anda</h3>'+cus.map(k=>'<div class="cli"><span style="flex:1"><i class="dot" style="background:'+k.c+'"></i>'+esc(k.n)+'</span><button class="btn sec" data-a="hapusKat" data-k="'+esc(k.id)+'">Hapus</button></div>').join(''):'')
+    +'<button class="btn sec blok" data-a="tutup">Tutup</button>')},
+  pilihWarna(t){document.querySelectorAll('#kw .swb').forEach(b=>b.classList.remove('on'));t.classList.add('on')},
+  async simpanKat(){
+    const n=(($('#kn')||{}).value||'').trim().replace(/\s+/g,' '),w=$('#kw .swb.on');
+    if(!n)return pesan('#kp','Nama kategori wajib diisi.',true);
+    if(KAT.some(k=>k.n.toLowerCase()===n.toLowerCase()))return pesan('#kp','Nama kategori sudah ada.',true);
+    if(KAT.filter(k=>k.x).length>=12)return pesan('#kp','Maksimal 12 kategori buatan sendiri.',true);
+    const k={id:'k'+Date.now().toString(36),n:n.slice(0,20),c:w?w.dataset.c:WARNA[0],x:1};
+    KAT.push(k);await simpan();tutup();
+    if(cur==='editor'&&EN){EN.kat=k.id;isiKat(false)}else if(cur==='home')rHome();
+    toast('Kategori ditambahkan')},
+  async hapusKat(t){
+    const k=KAT.find(x=>x.id===t.dataset.k);if(!k||!confirm('Hapus kategori "'+k.n+'"? Catatan di dalamnya dipindah ke Umum.'))return;
+    NOTES.forEach(n=>{if(n.kat===k.id)n.kat='umum'});if(EN&&EN.kat===k.id)EN.kat='umum';if(filter.kat===k.id)filter.kat='';
+    KAT=KAT.filter(x=>x.id!==k.id);await simpan();tutup();
+    if(cur==='editor')isiKat(false);else rHome();toast('Kategori dihapus')},
   salinId(){salin(idInstalasi())},
   async setup(){
     const a=$('#s1').value,b=$('#s2').value;
@@ -350,11 +385,11 @@ const aksi={
     try{
       const [h,key]=await Promise.all([hashSandi(s,b64d(p.salt),p.iter),turunKunci(s,b64d(k.salt),k.iter)]);
       if(!samaBytes(h,b64d(p.hash))){await tunda(900);pesan('#sp','Sandi salah.',true);bt.disabled=false;return}
-      const w=ls.g('ck_data');KEY=key;NOTES=w?(await dekripsi(KEY,w)).notes.map(normalisasi):[];
+      const w=ls.g('ck_data');KEY=key;NOTES=[];muatKat([]);if(w){const d=await dekripsi(KEY,w);muatKat(d.kats);NOTES=(d.notes||[]).map(normalisasi)}
       LIC=await evaluasiLisensi();await go('home',null,{replace:true})
     }catch{KEY=null;pesan('#sp','Gagal membuka data.',true);if($('#bb'))$('#bb').disabled=false}},
   lupa(){if(!confirm('Semua catatan di HP ini akan DIHAPUS dan tidak bisa dipulihkan tanpa berkas cadangan. Lisensi tetap tersimpan. Lanjutkan?'))return;['ck_pw','ck_kdf','ck_data'].forEach(k=>ls.r(k));KEY=null;NOTES=[];go('setup',null,{replace:true})},
-  kunci(){KEY=null;NOTES=[];EN=null;go('lock',null,{replace:true})},
+  kunci(){KEY=null;NOTES=[];muatKat([]);EN=null;go('lock',null,{replace:true})},
   lewati(){ls.s('ck_skip',1);go(ls.g('ck_pw')?'lock':'setup',null,{replace:true})},
   async aktifkan(){
     const nama=$('#an').value.trim().replace(/\s+/g,' '),kode=$('#kode').value;
@@ -380,9 +415,9 @@ const aksi={
     KEY=await turunKunci(a,ks);
     ls.s('ck_pw',{salt:b64e(hs),iter:ITER,hash:b64e(await hashSandi(a,hs))});ls.s('ck_kdf',{salt:b64e(ks),iter:ITER});
     await tulis();tutup();toast('Sandi diganti')},
-  async bukaCadangan(){try{const key=await turunKunci($('#sc').value,b64d(PULIH.kdf.salt),PULIH.kdf.iter);const d=await dekripsi(key,PULIH);previewPulih(d.notes)}catch{pesan('#scp','Sandi salah atau berkas rusak.',true)}},
-  async pulihGanti(){const n=PULIH.notes;if(!kapasitas(n.length))return;NOTES=n;await simpan();PULIH=null;tutup();toast('Pemulihan selesai');rSetelan()},
-  async pulihGabung(){const ada=new Set(NOTES.map(n=>n.id)),baru=PULIH.notes.filter(n=>!ada.has(n.id));if(!kapasitas(NOTES.length+baru.length))return;NOTES=NOTES.concat(baru);await simpan();PULIH=null;tutup();toast(baru.length+' catatan ditambahkan');rSetelan()},
+  async bukaCadangan(){try{const key=await turunKunci($('#sc').value,b64d(PULIH.kdf.salt),PULIH.kdf.iter);const d=await dekripsi(key,PULIH);previewPulih(d)}catch{pesan('#scp','Sandi salah atau berkas rusak.',true)}},
+  async pulihGanti(){const n=PULIH.notes;if(!kapasitas(n.length))return;NOTES=n;KAT=PULIH.katGab;await simpan();PULIH=null;tutup();toast('Pemulihan selesai');rSetelan()},
+  async pulihGabung(){const ada=new Set(NOTES.map(n=>n.id)),baru=PULIH.notes.filter(n=>!ada.has(n.id));if(!kapasitas(NOTES.length+baru.length))return;NOTES=NOTES.concat(baru);KAT=PULIH.katGab;await simpan();PULIH=null;tutup();toast(baru.length+' catatan ditambahkan');rSetelan()},
   /* admin */
   hapusKunci(){ADMINKEY=null;statusKunci()},
   async terbit(){
@@ -411,8 +446,9 @@ const aksi={
   salinPub(){salin($('#pubTxt').value)}
 };
 function kapasitas(n){if(LIC.status==='demo'&&n>10){toast('Mode demo maksimal 10 catatan.');return false}if(LIC.status==='habis'){toast('Lisensi habis.');return false}return true}
-function previewPulih(notes){
-  PULIH.notes=(Array.isArray(notes)?notes:[]).map(normalisasi);
+function previewPulih(d){
+  const asli=KAT;muatKat(KAT.filter(k=>k.x).concat(Array.isArray(d&&d.kats)?d.kats:[]));PULIH.katGab=KAT;
+  PULIH.notes=(Array.isArray(d&&d.notes)?d.notes:[]).map(normalisasi);KAT=asli;
   modal('<h3 style="margin-top:0">Pratinjau cadangan</h3><p class="meta">Pemilik: '+esc(PULIH.pemilik||'-')+'<br>Dibuat: '+fmtTgl(PULIH.dibuat)+'<br>Isi cadangan: <b>'+PULIH.notes.length+'</b> catatan · Di HP ini: <b>'+NOTES.length+'</b> catatan</p><ul class="rw">'+PULIH.notes.slice(0,8).map(n=>'<li>'+esc(n.judul||'(tanpa judul)')+'</li>').join('')+(PULIH.notes.length>8?'<li>…dan '+(PULIH.notes.length-8)+' lainnya</li>':'')+'</ul><button class="btn blok" data-a="pulihGabung">Gabungkan (tambah yang belum ada)</button><button class="btn bhy blok" data-a="pulihGanti">Ganti semua catatan</button><button class="btn sec blok" data-a="tutup">Batal</button>')}
 
 /* ===== PENANGAN EVENT ===== */
@@ -424,7 +460,7 @@ const chg={
     try{b=JSON.parse(await f.text())}catch{return toast('Berkas bukan cadangan yang valid.')}
     if(!b||b.app!=='catatan-umkm'||!b.kdf||!b.iv||!b.ct)return toast('Berkas bukan cadangan Catatan.');
     PULIH=b;const k=ls.g('ck_kdf');
-    if(k&&k.salt===b.kdf.salt){try{return previewPulih((await dekripsi(KEY,b)).notes)}catch{}}
+    if(k&&k.salt===b.kdf.salt){try{return previewPulih(await dekripsi(KEY,b))}catch{}}
     modal('<h3 style="margin-top:0">Sandi cadangan</h3><p class="meta">Masukkan sandi yang dipakai saat cadangan dibuat.</p><input id="sc" type="password" class="in" data-enter="bukaCadangan"><p id="scp" class="pesan"></p><button class="btn blok" data-a="bukaCadangan">Buka cadangan</button><button class="btn sec blok" data-a="tutup">Batal</button>')},
   cekCl(t){EN.cl[+t.dataset.i].d=t.checked;isiCl()},
   async fileKunci(t){
